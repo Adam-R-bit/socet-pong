@@ -1,6 +1,7 @@
-module tb_ball_logic;
-    `timescale 1ns / 1ps
+`timescale 1ns / 1ps
 
+module tb_ball_logic;
+    
     localparam int DELAY = 10;
 
     logic frame;
@@ -62,7 +63,7 @@ module tb_ball_logic;
     end
     endtask
 
-    always #5 CLK = ~CLK; // making clock
+    always #5 CLK++; // making clock
 
         task holdDown(
         input direction,

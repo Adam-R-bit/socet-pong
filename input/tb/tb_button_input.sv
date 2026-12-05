@@ -1,13 +1,12 @@
 `timescale 1ns / 1ps
 
-// End-to-end: raw bouncy active-low keys -> movement_up / movement_down,
-// counted on frame ticks the same way paddle_logic uses them.
+// tests the whole thing from the buttons to movement_up/down
 module tb_button_input;
 
     localparam int CLK_FREQ_HZ = 1000;
-    localparam int DEBOUNCE_MS = 4;    // 4-cycle debounce window
-    localparam int HOLD_MS     = 40;   // 40-cycle hold threshold
-    localparam int FRAME_LEN   = 16;   // frame tick every 16 cycles
+    localparam int DEBOUNCE_MS = 4;
+    localparam int HOLD_MS     = 40;
+    localparam int FRAME_LEN   = 16;
 
     logic CLK = 0;
     logic nRST;
@@ -39,7 +38,7 @@ module tb_button_input;
 
     always #5 CLK = ~CLK; // making clock
 
-    // free-running frame tick
+    // frame signal
     always @(posedge CLK or negedge nRST) begin
         if (!nRST) begin
             frame_cnt <= 0;
@@ -85,7 +84,7 @@ module tb_button_input;
     end
     endtask
 
-    // contact bounce on one or both keys (press = 0)
+    // fake bouncing
     task bounce(input logic on_up, input logic on_down);
     begin
         for (int i = 0; i < 4; i++) begin
@@ -112,12 +111,12 @@ module tb_button_input;
         num_passed  = 0;
         clear_counts();
 
-        // 1) nothing pressed
+        // test 1: nothing pressed
         reset();
         keys(1, 1, 5 * FRAME_LEN);
         check("idle: no movement", up_moves == 0 && down_moves == 0);
 
-        // 2) bouncy tap on up (shorter than the hold threshold) -> one frame
+        // test 2: tap up
         clear_counts();
         bounce(1, 0);
         keys(0, 1, 12);
@@ -125,15 +124,14 @@ module tb_button_input;
         keys(1, 1, 5 * FRAME_LEN);
         check("tap up -> exactly 1 frame of movement", up_moves == 1 && down_moves == 0);
 
-        // 3) tap on down
+        // test 3: tap down
         clear_counts();
         bounce(0, 1);
         keys(1, 0, 12);
         keys(1, 1, 5 * FRAME_LEN);
         check("tap down -> exactly 1 frame of movement", up_moves == 0 && down_moves == 1);
 
-        // 4) long hold on up: one step, then every frame once held past 40
-        //    cycles. Held 200 cycles -> step + roughly (200-40)/16 = 10 frames.
+        // test 4: hold up (should be about 11 moves)
         clear_counts();
         bounce(1, 0);
         keys(0, 1, 200);
@@ -145,19 +143,19 @@ module tb_button_input;
         keys(1, 1, 5 * FRAME_LEN);
         check("no movement long after release", up_moves == up_before);
 
-        // 5) both keys held together -> never moves
+        // test 5: hold both
         clear_counts();
         keys(0, 0, 200);
         keys(1, 1, 5 * FRAME_LEN);
         check("both keys held -> no movement", up_moves == 0 && down_moves == 0);
 
-        // 6) both keys tapped together -> no movement
+        // test 6: tap both
         clear_counts();
         keys(0, 0, 12);
         keys(1, 1, 5 * FRAME_LEN);
         check("both keys tapped -> no movement", up_moves == 0 && down_moves == 0);
 
-        // 7) glitch shorter than the debounce window -> nothing
+        // test 7: glitch
         clear_counts();
         keys(0, 1, 2);
         keys(1, 1, 5 * FRAME_LEN);

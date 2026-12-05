@@ -2,7 +2,7 @@
 
 module tb_movement_cmd;
 
-    localparam int FRAME_LEN = 8;   // cycles per frame in this test
+    localparam int FRAME_LEN = 8;
 
     logic CLK = 0;
     logic nRST;
@@ -12,7 +12,7 @@ module tb_movement_cmd;
 
     int test_number;
     int num_passed;
-    int up_moves;     // frames where paddle_logic would move up
+    int up_moves;
     int down_moves;
 
     movement_cmd dut (
@@ -29,7 +29,7 @@ module tb_movement_cmd;
 
     always #5 CLK = ~CLK; // making clock
 
-    // count moves exactly the way paddle_logic sees them: on frame cycles
+    // count moves on frame like paddle_logic does
     always @(posedge CLK) begin
         if (nRST && frame) begin
             if (movement_up)   up_moves   += 1;
@@ -55,7 +55,7 @@ module tb_movement_cmd;
     end
     endtask
 
-    // one clock with the given inputs, then steps go back low
+    // one cycle of inputs
     task cycle(input logic f, input logic us, input logic ds);
     begin
         frame = f; up_step = us; down_step = ds;
@@ -65,7 +65,7 @@ module tb_movement_cmd;
     end
     endtask
 
-    // n full frames: FRAME_LEN-1 quiet cycles, then a frame tick
+    // run n frames
     task frames(input int n);
     begin
         for (int i = 0; i < n; i++) begin
@@ -103,12 +103,12 @@ module tb_movement_cmd;
         num_passed  = 0;
         clear_counts();
 
-        // 1) idle after reset
+        // test 1: after reset
         reset();
         frames(3);
         check("idle after reset", 0, 0);
 
-        // 2) a step mid-frame is held until the frame tick, then cleared
+        // test 2: tap in the middle of a frame
         clear_counts();
         cycle(1'b0, 1'b1, 1'b0);
         check_level("step held after pulse ends", 1'b1, 1'b0);
@@ -118,7 +118,7 @@ module tb_movement_cmd;
         check("one step = one frame of movement", 1, 0);
         check_level("step cleared after frame", 1'b0, 1'b0);
 
-        // 3) a step on the same cycle as frame carries over to the next frame
+        // test 3: tap on the same cycle as frame
         clear_counts();
         cycle(1'b1, 1'b1, 1'b0);
         check("same-cycle step not used by that frame", 0, 0);
@@ -126,7 +126,7 @@ module tb_movement_cmd;
         frames(2);
         check("same-cycle step used by next frame", 1, 0);
 
-        // 4) two taps in one frame still give one frame of movement
+        // test 4: two taps in one frame
         clear_counts();
         cycle(1'b0, 1'b1, 1'b0);
         cycle(1'b0, 1'b0, 1'b0);
@@ -134,7 +134,7 @@ module tb_movement_cmd;
         frames(2);
         check("two steps in one frame -> one move", 1, 0);
 
-        // 5) hold moves every frame
+        // test 5: hold
         clear_counts();
         up_hold = 1'b1;
         frames(4);
@@ -142,7 +142,7 @@ module tb_movement_cmd;
         frames(2);
         check("hold moves every frame", 4, 0);
 
-        // 6) down works the same way
+        // test 6: down
         clear_counts();
         cycle(1'b0, 1'b0, 1'b1);
         frames(2);
@@ -152,7 +152,7 @@ module tb_movement_cmd;
         frames(1);
         check("down step + hold", 0, 4);
 
-        // 7) up + down together -> no move
+        // test 7: up and down together
         clear_counts();
         up_hold = 1'b1; down_hold = 1'b1;
         frames(3);
@@ -162,7 +162,7 @@ module tb_movement_cmd;
         frames(2);
         check("both held or both stepped -> no move", 0, 0);
 
-        // 8) up held + down tap: that frame cancels, then up resumes
+        // test 8: hold up, tap down
         clear_counts();
         up_hold = 1'b1;
         cycle(1'b0, 1'b0, 1'b1);
@@ -173,7 +173,7 @@ module tb_movement_cmd;
         frames(1);
         check("up resumes after the tap frame", 2, 0);
 
-        // 9) reset drops a pending step
+        // test 9: reset
         clear_counts();
         cycle(1'b0, 1'b1, 1'b0);
         #2 nRST = 1'b0;

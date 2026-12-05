@@ -1,19 +1,12 @@
 `timescale 1ns / 1ps
 
-// Movement command generator: combines the up/down classifier outputs into
-// the movement_up / movement_down levels paddle_logic samples on `frame`.
-//
-// - A step pulse is latched until the next frame tick, so a tap always moves
-//   the paddle for exactly one frame, no matter when in the frame it came.
-//   A step on the same cycle as `frame` carries over to the next frame.
-// - hold requests movement every frame while it is high.
-// - Up and down requested together cancel out (no move).
-// - Outputs only change when a step/hold changes or a frame consumes a step,
-//   so they are steady across the cycle where paddle_logic samples them.
+// makes movement_up/movement_down for paddle_logic
+// a tap is saved until the next frame so it doesnt get missed (1 frame of movement)
+// hold = move every frame, up and down at the same time = no move
 module movement_cmd (
     input  logic clk,
     input  logic rst_n,
-    input  logic frame,          // frame tick (same one paddle_logic uses)
+    input  logic frame,          // same frame signal as paddle_logic
     input  logic up_step,
     input  logic up_hold,
     input  logic down_step,
@@ -30,7 +23,7 @@ module movement_cmd (
             pending_down <= 1'b0;
         end
         else if (frame) begin
-            // this frame consumed any pending step; keep one that arrives now
+            // frame used the step, but keep one that comes in on this cycle
             pending_up   <= up_step;
             pending_down <= down_step;
         end

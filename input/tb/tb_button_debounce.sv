@@ -2,7 +2,7 @@
 
 module tb_button_debounce;
 
-    // 1000 Hz * 8 ms -> 8-cycle stability window (keeps the sim short)
+    // small values so the sim is short (8 cycle window)
     localparam int CLK_FREQ_HZ = 1000;
     localparam int DEBOUNCE_MS = 8;
     localparam int WINDOW      = (CLK_FREQ_HZ / 1000) * DEBOUNCE_MS;
@@ -10,7 +10,7 @@ module tb_button_debounce;
 
     logic CLK = 0;
     logic nRST;
-    logic btn_raw;          // active-low, like DE10-Lite KEY
+    logic btn_raw;          // active low like the board
     logic btn_level;
     logic btn_pressed;
     logic btn_released;
@@ -35,7 +35,7 @@ module tb_button_debounce;
 
     always #5 CLK = ~CLK; // making clock
 
-    // count pulses so we can check "exactly one"
+    // count pulses
     always @(posedge CLK) begin
         if (btn_pressed)  press_pulses   += 1;
         if (btn_released) release_pulses += 1;
@@ -59,7 +59,7 @@ module tb_button_debounce;
     end
     endtask
 
-    // drive btn_raw to a value for n clock cycles
+    // set btn_raw for n cycles
     task drive(input logic val, input int n);
     begin
         btn_raw = val;
@@ -68,7 +68,7 @@ module tb_button_debounce;
     end
     endtask
 
-    // pressed = 0 on an active-low pin; toggle it to fake contact bounce
+    // fake bouncing
     task bounce(input int n);
     begin
         for (int i = 0; i < n; i++) begin
@@ -98,41 +98,41 @@ module tb_button_debounce;
         $dumpvars;
 
         nRST    = 1;
-        btn_raw = 1'b1;  // released
+        btn_raw = 1'b1;  // not pressed
         test_number = 0;
         num_passed  = 0;
         clear_counts();
 
-        // 1) reset: idle, no pulses
+        // test 1: after reset
         reset();
         drive(1'b1, 2 * WINDOW);
         check("idle after reset", 1'b0, 0, 0);
 
-        // 2) short glitches (each < WINDOW) must be ignored
+        // test 2: glitches get ignored
         clear_counts();
         bounce(6);
-        drive(1'b0, WINDOW - 2);  // longest glitch, still too short
+        drive(1'b0, WINDOW - 2);  // still too short
         drive(1'b1, 2 * WINDOW);
         check("glitches ignored", 1'b0, 0, 0);
 
-        // 3) bouncy press then stable hold -> one press pulse
+        // test 3: bouncy press
         clear_counts();
         bounce(5);
         drive(1'b0, WINDOW + SYNC_DELAY + 2);
         check("press accepted", 1'b1, 1, 0);
 
-        // 4) long hold -> still one pulse, level stays high
+        // test 4: long hold
         drive(1'b0, 20 * WINDOW);
         check("long hold, no extra pulses", 1'b1, 1, 0);
 
-        // 4b) short release-glitches while held are ignored
+        // glitches while holding
         drive(1'b1, 2);
         drive(1'b0, 2);
         drive(1'b1, WINDOW - 2);
         drive(1'b0, 2 * WINDOW);
         check("glitches while held ignored", 1'b1, 1, 0);
 
-        // 5) bouncy release -> one release pulse
+        // test 5: bouncy release
         clear_counts();
         for (int i = 0; i < 5; i++) begin
             drive(1'b1, 1 + (i % 3));
@@ -141,19 +141,18 @@ module tb_button_debounce;
         drive(1'b1, WINDOW + SYNC_DELAY + 2);
         check("release accepted", 1'b0, 0, 1);
 
-        // 5b) exact window boundary, press side:
-        //     WINDOW-1 cycles low is ignored, exactly WINDOW cycles is accepted
+        // test 6: edge of the window (WINDOW-1 ignored, WINDOW accepted)
         clear_counts();
         drive(1'b1, 2 * WINDOW);
         drive(1'b0, WINDOW - 1);
         drive(1'b1, 2 * WINDOW);
         check("press of WINDOW-1 cycles ignored", 1'b0, 0, 0);
         drive(1'b0, WINDOW);
-        drive(1'b1, SYNC_DELAY + 2);   // back high, but far short of a release
+        drive(1'b1, SYNC_DELAY + 2);   // let go but not long enough to count
         check("press of exactly WINDOW cycles accepted", 1'b1, 1, 0);
-        drive(1'b0, 2 * WINDOW);       // settle in the pressed state
+        drive(1'b0, 2 * WINDOW);
 
-        // 5c) exact window boundary, release side
+        // same thing for release
         clear_counts();
         drive(1'b1, WINDOW - 1);
         drive(1'b0, 2 * WINDOW);
@@ -161,9 +160,9 @@ module tb_button_debounce;
         drive(1'b1, WINDOW);
         drive(1'b0, SYNC_DELAY + 2);
         check("release of exactly WINDOW cycles accepted", 1'b0, 0, 1);
-        drive(1'b1, 2 * WINDOW);       // settle in the released state
+        drive(1'b1, 2 * WINDOW);
 
-        // 6) async reset in the middle of a held press clears output
+        // test 7: reset while pressed
         clear_counts();
         drive(1'b0, WINDOW + SYNC_DELAY + 2);
         check("pressed before reset", 1'b1, 1, 0);
@@ -174,7 +173,7 @@ module tb_button_debounce;
         else $display("[Time %0t] FAIL async reset did not clear btn_level", $time);
         @(posedge CLK); #1;
         nRST = 1'b1;
-        // button still held after reset -> re-accepted cleanly, one pulse
+        // still holding after reset
         clear_counts();
         drive(1'b0, WINDOW + SYNC_DELAY + 2);
         check("held button re-accepted after reset", 1'b1, 1, 0);

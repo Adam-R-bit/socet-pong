@@ -1,15 +1,11 @@
 `timescale 1ns / 1ps
 
-// Complete button input path for one paddle:
-//   raw key --> button_debounce --> press_classifier --+
-//   raw key --> button_debounce --> press_classifier --+--> movement_cmd --> movement_up/down
-//
-// Top-level hookup on the DE10-Lite (KEY buttons are active-low):
-//
+// all the button input stuff for the paddle (debounce -> classifier -> movement_cmd)
+// how to hook it up in the top level:
 //   button_input u_buttons (
 //       .clk           (MAX10_CLK1_50),
 //       .rst_n         (rst_n),
-//       .frame         (frame),          // same frame tick paddle_logic uses
+//       .frame         (frame),
 //       .key_up_n      (KEY[1]),
 //       .key_down_n    (KEY[0]),
 //       .movement_up   (movement_up),

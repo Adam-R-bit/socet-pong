@@ -1,9 +1,8 @@
 `timescale 1ns / 1ps
 
-// 2-flop synchronizer: brings an asynchronous input (e.g. a push button)
-// into the clk domain and resolves metastability before it is used.
+// 2 flip flop synchronizer for the button input (avoids metastability)
 module sync_2ff #(
-    parameter logic RESET_VAL = 1'b0  // value both flops take in reset
+    parameter logic RESET_VAL = 1'b0  // reset value for both flops
 )(
     input  logic clk,
     input  logic rst_n,

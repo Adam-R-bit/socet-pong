@@ -2,7 +2,7 @@
 
 module tb_press_classifier;
 
-    // 1000 Hz * 10 ms -> 10-cycle hold threshold
+    // 10 cycle hold time for the sim
     localparam int CLK_FREQ_HZ = 1000;
     localparam int HOLD_MS     = 10;
     localparam int H           = (CLK_FREQ_HZ / 1000) * HOLD_MS;
@@ -17,9 +17,9 @@ module tb_press_classifier;
     int test_number;
     int num_passed;
     int step_pulses;
-    int hold_cycles;     // cycles with hold high since last clear
-    int cyc;             // cycles since the last press pulse
-    int hold_rise_cyc;   // value of cyc when hold first went high (-1 = never)
+    int hold_cycles;
+    int cyc;
+    int hold_rise_cyc;   // -1 if hold never went high
 
     press_classifier #(
         .CLK_FREQ_HZ (CLK_FREQ_HZ),
@@ -35,7 +35,7 @@ module tb_press_classifier;
 
     always #5 CLK = ~CLK; // making clock
 
-    // sample outputs mid-cycle (inputs change just after posedge)
+    // check outputs on negedge
     always @(negedge CLK) begin
         if (step) step_pulses += 1;
         if (hold) begin
@@ -64,7 +64,6 @@ module tb_press_classifier;
     end
     endtask
 
-    // one clock of inputs
     task drive(input logic pressed, input logic level);
     begin
         btn_pressed = pressed;
@@ -74,8 +73,7 @@ module tb_press_classifier;
     end
     endtask
 
-    // press (the way button_debounce does it: pulse + level on the same
-    // cycle), keep level high for n cycles total, then release
+    // press for n cycles then let go
     task press_for(input int n);
     begin
         cyc = 0;
@@ -109,25 +107,24 @@ module tb_press_classifier;
         num_passed  = 0;
         clear_counts();
 
-        // 1) idle after reset
+        // test 1: after reset
         reset();
         idle(3 * H);
         check("idle after reset", step_pulses == 0 && hold_cycles == 0);
 
-        // 2) short tap -> exactly one step, no hold
+        // test 2: tap
         clear_counts();
         press_for(3);
         idle(3 * H);
         check("tap gives one step, no hold", step_pulses == 1 && hold_cycles == 0);
 
-        // 3) held H-1 cycles -> still a tap
+        // test 3: one cycle short of a hold
         clear_counts();
         press_for(H - 1);
         idle(3 * H);
         check("held H-1 cycles: no hold", step_pulses == 1 && hold_cycles == 0);
 
-        // 4) long hold: hold rises on exactly cycle H after the press,
-        //    only one step, hold stays high
+        // test 4: long hold
         clear_counts();
         cyc = 0;
         drive(1'b1, 1'b1);
@@ -136,18 +133,18 @@ module tb_press_classifier;
         check("long hold gives only one step", step_pulses == 1);
         check("hold high while held", hold == 1'b1);
 
-        // 5) release drops hold right away
+        // test 5: release
         drive(1'b0, 1'b0);
         check("hold drops on release", hold == 1'b0);
         idle(H);
 
-        // 6) a second tap after a hold works again
+        // test 6: tap again
         clear_counts();
         press_for(2);
         idle(H);
         check("tap after hold gives one step", step_pulses == 1 && hold_cycles == 0);
 
-        // 7) async reset in the middle of a hold
+        // test 7: reset while holding
         clear_counts();
         drive(1'b1, 1'b1);
         for (int i = 1; i < 2 * H; i++) drive(1'b0, 1'b1);
@@ -155,7 +152,7 @@ module tb_press_classifier;
         #2 nRST = 1'b0;
         #1;
         check("async reset clears hold", hold == 1'b0 && step == 1'b0);
-        drive(1'b0, 1'b1);   // still held, but no new press pulse
+        drive(1'b0, 1'b1);   // still holding, no new press
         nRST = 1'b1;
         clear_counts();
         for (int i = 0; i < 3 * H; i++) drive(1'b0, 1'b1);

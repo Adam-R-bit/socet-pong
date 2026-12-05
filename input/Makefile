@@ -8,7 +8,7 @@ TESTS := button_debounce press_classifier movement_cmd button_input
 
 .PHONY: all lint clean
 
-# build every testbench and run it
+# builds and runs all the testbenches
 all: $(TESTS)
 	@for t in $(TESTS); do echo "== $$t"; ./Vtb_$$t | grep -v finish || exit 1; done
 
@@ -32,7 +32,7 @@ button_input: $(ALL_SRCS) tb/tb_button_input.sv
 	$(VERILATE) $(VERILATE_FLAGS) --Mdir obj_dir/$@ --top-module tb_$@ $^
 	cp obj_dir/$@/Vtb_$@ .
 
-# -Wall lint of the whole input path (button_input instantiates every module)
+# lint everything (button_input includes all the other modules)
 lint: $(ALL_SRCS)
 	$(VERILATE) --lint-only -Wall --top-module button_input $^
 
